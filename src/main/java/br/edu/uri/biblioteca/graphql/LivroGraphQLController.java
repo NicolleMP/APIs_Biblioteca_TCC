@@ -12,6 +12,7 @@ import java.util.List;
 
 @Controller
 public class LivroGraphQLController {
+
     private final BibliotecaService service;
 
     public LivroGraphQLController(BibliotecaService service) {
@@ -29,7 +30,7 @@ public class LivroGraphQLController {
     }
 
     @MutationMapping
-    public Livro criarLivro(@Argument LivroInput input) {
+    public Livro criarLivro(@Argument("input") LivroInput input) {
         return service.criarLivro(
                 input.getTitulo(),
                 input.getIsbn(),
@@ -40,7 +41,7 @@ public class LivroGraphQLController {
     }
 
     @MutationMapping
-    public Livro atualizarLivro(@Argument Long id, @Argument LivroInput input) {
+    public Livro atualizarLivro(@Argument Long id, @Argument("input") LivroInput input) {
         return service.atualizarLivro(
                 id,
                 input.getTitulo(),
