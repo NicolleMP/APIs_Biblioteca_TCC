@@ -1,2 +1,20 @@
+version: '3.8'
+
 services:
-  
+  biblioteca-api:
+    build: .
+    container_name: biblioteca_api_container
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 512M
+        reservations:
+          cpus: '1.0'
+          memory: 256M
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xlog:gc*:stdout:time,uptime,level,tags"
