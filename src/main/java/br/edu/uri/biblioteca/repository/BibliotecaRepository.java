@@ -7,11 +7,15 @@ import org.springframework.stereotype.Repository;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 @Repository
 public class BibliotecaRepository {
+
     private final Map<Long, Livro> livrosMap = new ConcurrentHashMap<>();
     private final Map<Long, Autor> autoresMap = new ConcurrentHashMap<>();
+    // Índice O(1) para busca rápida de ISBN sob estresse
+    private final Map<String, Long> isbnMap = new ConcurrentHashMap<>();
 
     private final AtomicLong livroIdSequence = new AtomicLong(0);
     private final AtomicLong autorIdSequence = new AtomicLong(0);
@@ -27,6 +31,9 @@ public class BibliotecaRepository {
             livro.setId(gerarLivroId());
         }
         livrosMap.put(livro.getId(), livro);
+        if (livro.getIsbn() != null) {
+            isbnMap.put(livro.getIsbn().toLowerCase(), livro.getId());
+        }
         return livro;
     }
 
@@ -35,17 +42,26 @@ public class BibliotecaRepository {
     }
 
     public List<Livro> listarTodosLivros() {
-        return new ArrayList<>(livrosMap.values());
+        return livrosMap.values().stream()
+                .sorted(Comparator.comparing(Livro::getId))
+                .collect(Collectors.toList());
     }
 
     public boolean deletarLivro(Long id) {
-        return livrosMap.remove(id) != null;
+        Livro removido = livrosMap.remove(id);
+        if (removido != null) {
+            if (removido.getIsbn() != null) {
+                isbnMap.remove(removido.getIsbn().toLowerCase());
+            }
+            return true;
+        }
+        return false;
     }
 
     public Optional<Livro> buscarPorIsbn(String isbn) {
-        return livrosMap.values().stream()
-                .filter(l -> l.getIsbn().equalsIgnoreCase(isbn))
-                .findFirst();
+        if (isbn == null) return Optional.empty();
+        Long id = isbnMap.get(isbn.toLowerCase());
+        return id != null ? buscarLivroPorId(id) : Optional.empty();
     }
 
     public Autor salvarAutor(Autor autor) {
@@ -62,5 +78,4 @@ public class BibliotecaRepository {
                         a.getNacionalidade().equalsIgnoreCase(nacionalidade))
                 .findFirst();
     }
-
 }
