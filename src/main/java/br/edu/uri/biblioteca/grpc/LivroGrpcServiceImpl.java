@@ -1,8 +1,8 @@
 package br.edu.uri.biblioteca.grpc;
 
 import br.edu.uri.biblioteca.domain.Livro;
-import br.edu.uri.biblioteca.service.BibliotecaService;
 import br.edu.uri.biblioteca.exception.IsbnDuplicadoException;
+import br.edu.uri.biblioteca.service.BibliotecaService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import net.devh.boot.grpc.server.service.GrpcService;
@@ -34,6 +34,10 @@ public class LivroGrpcServiceImpl extends LivroGrpcServiceGrpc.LivroGrpcServiceI
             responseObserver.onCompleted();
         } catch (IsbnDuplicadoException e) {
             responseObserver.onError(Status.ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            responseObserver.onError(Status.INTERNAL.withDescription("Erro interno no servidor: " + e.getMessage()).asRuntimeException());
         }
     }
 
@@ -45,22 +49,28 @@ public class LivroGrpcServiceImpl extends LivroGrpcServiceGrpc.LivroGrpcServiceI
             responseObserver.onCompleted();
         } catch (NoSuchElementException e) {
             responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            responseObserver.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
         }
     }
 
     @Override
     public void listarLivros(ListarLivrosRequest request, StreamObserver<ListarLivrosResponse> responseObserver) {
-        List<Livro> livros = service.listarLivros();
-        List<LivroMessage> messages = livros.stream()
-                .map(this::toLivroMessage)
-                .collect(Collectors.toList());
+        try {
+            List<Livro> livros = service.listarLivros();
+            List<LivroMessage> messages = livros.stream()
+                    .map(this::toLivroMessage)
+                    .collect(Collectors.toList());
 
-        ListarLivrosResponse response = ListarLivrosResponse.newBuilder()
-                .addAllLivros(messages)
-                .build();
+            ListarLivrosResponse response = ListarLivrosResponse.newBuilder()
+                    .addAllLivros(messages)
+                    .build();
 
-        responseObserver.onNext(response);
-        responseObserver.onCompleted();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+        } catch (Exception e) {
+            responseObserver.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
     }
 
     @Override
@@ -80,6 +90,8 @@ public class LivroGrpcServiceImpl extends LivroGrpcServiceGrpc.LivroGrpcServiceI
             responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         } catch (IsbnDuplicadoException e) {
             responseObserver.onError(Status.ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            responseObserver.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
         }
     }
 
@@ -92,22 +104,23 @@ public class LivroGrpcServiceImpl extends LivroGrpcServiceGrpc.LivroGrpcServiceI
             responseObserver.onCompleted();
         } catch (NoSuchElementException e) {
             responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            responseObserver.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
         }
     }
 
-    // Método auxiliar para conversão da entidade de domínio para a mensagem Protobuf
     private LivroMessage toLivroMessage(Livro livro) {
         AutorMessage autorMsg = AutorMessage.newBuilder()
-                .setId(livro.getAutor().getId())
-                .setNome(livro.getAutor().getNome())
-                .setNacionalidade(livro.getAutor().getNacionalidade())
+                .setId(livro.getAutor() != null && livro.getAutor().getId() != null ? livro.getAutor().getId() : 0L)
+                .setNome(livro.getAutor() != null ? livro.getAutor().getNome() : "")
+                .setNacionalidade(livro.getAutor() != null ? livro.getAutor().getNacionalidade() : "")
                 .build();
 
         return LivroMessage.newBuilder()
-                .setId(livro.getId())
-                .setTitulo(livro.getTitulo())
-                .setIsbn(livro.getIsbn())
-                .setAnoPublicacao(livro.getAnoPublicacao())
+                .setId(livro.getId() != null ? livro.getId() : 0L)
+                .setTitulo(livro.getTitulo() != null ? livro.getTitulo() : "")
+                .setIsbn(livro.getIsbn() != null ? livro.getIsbn() : "")
+                .setAnoPublicacao(livro.getAnoPublicacao() != null ? livro.getAnoPublicacao() : 0)
                 .setAutor(autorMsg)
                 .build();
     }
